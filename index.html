@@ -177,11 +177,12 @@ function renderOverview() {
     const m6N = m6Obj?.sweeps["250000"] ? "250k" : (m6Obj?.sweeps["50000"] ? "50k" : (m6Obj?.sweeps["5000"] ? "5k" : "1k"));
     const m7c = DATA.b07[dev].frameworks[id]?.profiles["choppy-lte"]?.fling;
     const m7s = DATA.b07[dev].frameworks[id]?.profiles["smooth"]?.fling;
+    const b5Star = (id === "expo" || id === "nsh") ? `<span style="color:var(--warn);font-weight:700" title="Off-main JS thread: main CADisplayLink stays 120/60 Hz even when background JS/reconciliation lags">*</span>` : "";
     return `<tr>
       <td>${fwCell(id)}</td>
       <td>${m3 ? `${fpsPill(m3.fps)}<span class="sub">${m3.busy} ms/f · ${m3.flingBlanks} blk · ${m3.mem} MB</span>` : "—"}</td>
       <td>${m4 ? `${fpsPill(m4.fling.fps)}<span class="sub">${m4.fling.busyMsPerFrame} ms/f · ${m4.flingBlank.blanks}/${m4.flingBlank.blankSamples} blk · ${m4.fling.peakMemMiB} MB</span>` : "—"}</td>
-      <td>${m5 ? `${fpsPill(m5.fps)}<span class="sub">${m5.procCpuPct}% CPU · ${m5.peakMemMiB} MB</span>` : "—"}</td>
+      <td>${m5 ? `${fpsPill(m5.fps)}${b5Star}<span class="sub">${m5.procCpuPct}% CPU · ${m5.peakMemMiB} MB</span>` : "—"}</td>
       <td>${m6 ? `${fpsPill(m6.fps)}<span class="sub">${m6N} · ${m6Obj.tier} · ${m6.procCpuPct}% CPU</span>` : "—"}</td>
       <td>${m7c && !m7c.error ? `${fpsPill(m7c.fps)}<span class="sub">${m7c.busyMsPerFrame} ms/f · ${m7s?.blanks ?? "—"}→${m7c.blanks} blk</span>` : `<span class="pill bad">err</span>`}</td>
     </tr>`;
@@ -282,10 +283,11 @@ function renderB05() {
   const fws = DATA.b05[dev].frameworks;
   const rows = DATA.frameworks.map(f => {
     const s = fws[f.id]?.sweeps || {};
-    const fmt = (n) => s[n] ? `${fpsPill(s[n].fps)}<span class="sub">${s[n].procCpuPct}% · ${s[n].peakMemMiB} MB</span>` : "—";
+    const star = (f.id === "expo" || f.id === "nsh") ? `<span style="color:var(--warn);font-weight:700" title="Off-main JS thread: main CADisplayLink stays 120/60 Hz even when background JS/reconciliation lags">*</span>` : "";
+    const fmt = (n) => s[n] ? `${fpsPill(s[n].fps)}${star}<span class="sub">${s[n].procCpuPct}% · ${s[n].peakMemMiB} MB</span>` : "—";
     const s1k = s["1000"];
     return `<tr>
-      <td>${fwCell(f.id)}</td>
+      <td>${fwCell(f.id)}${star}</td>
       <td>${fmt("250")}</td>
       <td>${fmt("1000")}</td>
       <td>${fmt("2000")}</td>
@@ -307,7 +309,7 @@ function renderB05() {
 
   return `<div class="card">
     <h2>05 · Bouncing Balls — Reactive View-Tree Mutation (No Canvas Cheating)</h2>
-    <p class="desc">N individual circular UI views updated on every display frame (seed 49975), swept from 100 to 6,000 balls to find each framework&apos;s breaking point. Exact3 (verified per-frame reactive box mutation) holds 120/60 fps through N=250–500 and runs 3.3× faster than SwiftUI (67.8 vs 20.8 fps) at N=1,000 before full-tree flex reconciliation saturates 1 core at N=2,000+. <i>Note: Expo/RN runs JS reconciliation off-main (main CADisplayLink stays 120 Hz while JS thread saturates at ~115% CPU); NSH runs QuickJS off-main with flat 14.1% CPU across N=250..4,000.</i></p>
+    <p class="desc">N individual circular UI views updated on every display frame (seed 49975), swept from 100 to 6,000 balls to find each framework&apos;s breaking point. Exact3 (verified per-frame reactive box mutation) holds 120/60 fps through N=250–500 and runs 3.3× faster than SwiftUI (67.8 vs 20.8 fps) at N=1,000 before full-tree flex layout revalidation saturates 1 core (UIKit host currently lacks compositor-only <code>translate</code>, so moving <code>left/top</code> re-runs flex layout on all N balls). <b style="color:var(--warn)">* Caveat on Expo &amp; NSH:</b> <code>probe.dylib</code> measures main-thread <code>CADisplayLink</code> FPS. Expo/RN runs JS reconciliation off-main (JS thread is pegged at ~115–120% CPU while main <code>CADisplayLink</code> stays 120/60 Hz, so visible ball motion stutters despite 120.0* reported FPS); NSH runs QuickJS off-main with flat 14.1% CPU across N=250..4,000, indicating throttled/coalesced background commits rather than 120 Hz full-tree updates.</p>
     <table>
       <thead><tr><th>Framework</th><th>N = 250</th><th>N = 1,000</th><th>N = 2,000</th><th>N = 4,000</th><th>N = 6,000</th><th>1k Main CPU</th></tr></thead>
       <tbody>${rows}</tbody>
